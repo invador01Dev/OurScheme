@@ -1,0 +1,207 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Optional citizen account preferences synced via Google Sign-In.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID owning this profile." },
+        "displayName": { "type": "string", "description": "Citizen display name." },
+        "email": { "type": "string", "description": "Optional PII email from Google Sign-In." },
+        "preferredLanguage": { "type": "string", "enum": ["en", "ta", "hi"], "description": "Selected app language code." },
+        "residenceState": { "type": "string", "description": "State of residence (e.g., Tamil Nadu)." },
+        "areaType": { "type": "string", "enum": ["", "rural", "urban"], "description": "Rural or urban classification." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "displayName", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "SavedScheme": {
+      "title": "SavedScheme",
+      "description": "User-bookmarked welfare scheme under /users/{userId}/saved_schemes/{schemeId}.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "schemeId": { "type": "string", "description": "Unique catalog scheme identifier." },
+        "schemeTitle": { "type": "string", "description": "Cached scheme title." },
+        "authority": { "type": "string", "enum": ["CENTRAL", "TAMIL_NADU"], "description": "Government authority." },
+        "officialUrl": { "type": "string", "description": "Verified HTTPS official portal URL." },
+        "notes": { "type": "string", "description": "Optional citizen preparation note." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "schemeId", "schemeTitle", "authority", "officialUrl", "createdAt", "updatedAt"]
+    },
+    "EligibilityCheck": {
+      "title": "EligibilityCheck",
+      "description": "Saved non-official eligibility guidance snapshot.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "profileSummary": { "type": "string", "description": "Non-PII summary of criteria selected." },
+        "potentiallyEligibleCount": { "type": "integer", "description": "Count of schemes marked potentially eligible." },
+        "needsInfoCount": { "type": "integer", "description": "Count needing more info." },
+        "topSchemeIds": { "type": "array", "description": "Bounded list (max 20) of top matched scheme IDs." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." }
+      },
+      "required": ["userId", "profileSummary", "potentiallyEligibleCount", "needsInfoCount", "topSchemeIds", "createdAt"]
+    },
+    "Scheme": {
+      "title": "Scheme",
+      "description": "Verified government welfare scheme record.",
+      "type": "object",
+      "properties": {
+        "schemeCode": { "type": "string", "description": "Canonical scheme identifier." },
+        "title": { "type": "string", "description": "Official scheme name." },
+        "authority": { "type": "string", "enum": ["CENTRAL", "TAMIL_NADU"] },
+        "category": { "type": "string" },
+        "verificationStatus": { "type": "string", "enum": ["Discovered", "Extracted", "Pending Verification", "Approved", "Published", "Expired"] },
+        "operationalStatus": { "type": "string", "enum": ["Active", "Periodic Window", "Verify Portal", "Discontinued"] },
+        "officialUrl": { "type": "string" },
+        "lastVerifiedDate": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["schemeCode", "title", "authority", "category", "verificationStatus", "operationalStatus", "officialUrl", "lastVerifiedDate", "updatedAt"]
+    },
+    "SchemeCategory": {
+      "title": "SchemeCategory",
+      "description": "Welfare scheme category metadata.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "sortOrder": { "type": "integer" }
+      },
+      "required": ["name", "sortOrder"]
+    },
+    "GovernmentSource": {
+      "title": "GovernmentSource",
+      "description": "Curated official Central or Tamil Nadu source portal registry.",
+      "type": "object",
+      "properties": {
+        "domain": { "type": "string" },
+        "authority": { "type": "string", "enum": ["CENTRAL", "TAMIL_NADU"] },
+        "retrievalMethod": { "type": "string" },
+        "active": { "type": "boolean" }
+      },
+      "required": ["domain", "authority", "retrievalMethod", "active"]
+    },
+    "SchemeSourceReference": {
+      "title": "SchemeSourceReference",
+      "description": "Traceable official source citation linked to a scheme.",
+      "type": "object",
+      "properties": {
+        "schemeId": { "type": "string" },
+        "sourceUrl": { "type": "string" },
+        "verifiedDate": { "type": "string" }
+      },
+      "required": ["schemeId", "sourceUrl", "verifiedDate"]
+    },
+    "SchemeVersion": {
+      "title": "SchemeVersion",
+      "description": "Historical immutable version snapshot when a scheme record changes.",
+      "type": "object",
+      "properties": {
+        "schemeId": { "type": "string" },
+        "versionNumber": { "type": "integer" },
+        "changeSummary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["schemeId", "versionNumber", "changeSummary", "createdAt"]
+    },
+    "SchemeUpdate": {
+      "title": "SchemeUpdate",
+      "description": "Approved update notice for a welfare scheme.",
+      "type": "object",
+      "properties": {
+        "schemeId": { "type": "string" },
+        "summary": { "type": "string" },
+        "verificationStatus": { "type": "string", "enum": ["Pending Verification", "Approved", "Published"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["schemeId", "summary", "verificationStatus", "updatedAt"]
+    },
+    "EligibilityRule": {
+      "title": "EligibilityRule",
+      "description": "Structured eligibility condition for a scheme.",
+      "type": "object",
+      "properties": {
+        "schemeId": { "type": "string" },
+        "ruleSummary": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["schemeId", "ruleSummary", "updatedAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Server-provisioned administrator role record.",
+      "type": "object",
+      "properties": {
+        "role": { "type": "string", "enum": ["SUPER_ADMIN", "CONTENT_ADMIN", "SCHEME_REVIEWER", "READ_ONLY"] },
+        "active": { "type": "boolean" }
+      },
+      "required": ["role", "active"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable backend audit log entry for administrative changes.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string" },
+        "action": { "type": "string" },
+        "targetPath": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "action", "targetPath", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/user_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated optional citizen profile preferences."
+    },
+    "/users/{userId}/saved_schemes/{schemeId}": {
+      "schema": { "$ref": "#/entities/SavedScheme" },
+      "description": "Owner-isolated bookmarked welfare schemes."
+    },
+    "/users/{userId}/eligibility_checks/{checkId}": {
+      "schema": { "$ref": "#/entities/EligibilityCheck" },
+      "description": "Owner-isolated saved eligibility guidance assessments."
+    },
+    "/schemes/{schemeId}": {
+      "schema": { "$ref": "#/entities/Scheme" },
+      "description": "Published Central and Tamil Nadu welfare scheme records."
+    },
+    "/scheme_categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/SchemeCategory" },
+      "description": "Scheme category definitions."
+    },
+    "/government_sources/{sourceId}": {
+      "schema": { "$ref": "#/entities/GovernmentSource" },
+      "description": "Approved government portal registry."
+    },
+    "/scheme_source_references/{refId}": {
+      "schema": { "$ref": "#/entities/SchemeSourceReference" },
+      "description": "Traceable official source citations."
+    },
+    "/scheme_versions/{versionId}": {
+      "schema": { "$ref": "#/entities/SchemeVersion" },
+      "description": "Historical versions of published schemes."
+    },
+    "/scheme_updates/{updateId}": {
+      "schema": { "$ref": "#/entities/SchemeUpdate" },
+      "description": "Scheme update notices."
+    },
+    "/eligibility_rules/{ruleId}": {
+      "schema": { "$ref": "#/entities/EligibilityRule" },
+      "description": "Structured eligibility rule records."
+    },
+    "/admin_users/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Server-managed administrator role records."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable backend audit log entries."
+    }
+  }
+}

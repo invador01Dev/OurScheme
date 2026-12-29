@@ -1,0 +1,274 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // --- Global Default Deny ---
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Security Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email == 'invador01@gmail.com' &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() ||
+        (isSignedIn() &&
+          exists(/databases/$(database)/documents/admin_users/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.active == true);
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp && val <= request.time;
+    }
+
+    function isValidHttpsUrl(url) {
+      return url is string && url.size() >= 10 && url.size() <= 500 && url.matches('^https://.*');
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.userId is string &&
+        data.userId == request.auth.uid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+        data.preferredLanguage in ['en', 'ta', 'hi'] &&
+        (!('residenceState' in data) || (data.residenceState is string && data.residenceState.size() <= 60)) &&
+        (!('areaType' in data) || data.areaType in ['', 'rural', 'urban']) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSavedScheme(data, userId, schemeId) {
+      return data.userId is string &&
+        data.userId == userId &&
+        data.schemeId is string &&
+        data.schemeId == schemeId &&
+        data.schemeTitle is string && data.schemeTitle.size() >= 1 && data.schemeTitle.size() <= 180 &&
+        data.authority in ['CENTRAL', 'TAMIL_NADU'] &&
+        isValidHttpsUrl(data.officialUrl) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidEligibilityCheck(data, userId) {
+      return data.userId is string &&
+        data.userId == userId &&
+        data.profileSummary is string && data.profileSummary.size() >= 1 && data.profileSummary.size() <= 400 &&
+        data.potentiallyEligibleCount is int && data.potentiallyEligibleCount >= 0 && data.potentiallyEligibleCount <= 500 &&
+        data.needsInfoCount is int && data.needsInfoCount >= 0 && data.needsInfoCount <= 500 &&
+        data.topSchemeIds is list && data.topSchemeIds.size() <= 20 &&
+        (data.topSchemeIds.size() == 0 || data.topSchemeIds[0] is string) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidScheme(data) {
+      return data.schemeCode is string && data.schemeCode.size() >= 2 && data.schemeCode.size() <= 64 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 200 &&
+        data.authority in ['CENTRAL', 'TAMIL_NADU'] &&
+        data.category is string && data.category.size() >= 2 && data.category.size() <= 64 &&
+        data.verificationStatus in ['Discovered', 'Extracted', 'Pending Verification', 'Approved', 'Published', 'Expired'] &&
+        data.operationalStatus in ['Active', 'Periodic Window', 'Verify Portal', 'Discontinued'] &&
+        isValidHttpsUrl(data.officialUrl) &&
+        data.lastVerifiedDate is string && data.lastVerifiedDate.size() >= 4 && data.lastVerifiedDate.size() <= 40 &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCategory(data) {
+      return data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000;
+    }
+
+    function isValidSource(data) {
+      return data.domain is string && data.domain.size() >= 4 && data.domain.size() <= 160 &&
+        data.authority in ['CENTRAL', 'TAMIL_NADU'] &&
+        data.retrievalMethod is string && data.retrievalMethod.size() >= 2 && data.retrievalMethod.size() <= 80 &&
+        data.active is bool;
+    }
+
+    function isValidSourceRef(data) {
+      return data.schemeId is string && data.schemeId.size() >= 1 && data.schemeId.size() <= 128 &&
+        isValidHttpsUrl(data.sourceUrl) &&
+        data.verifiedDate is string && data.verifiedDate.size() >= 4 && data.verifiedDate.size() <= 40;
+    }
+
+    function isValidSchemeVersion(data) {
+      return data.schemeId is string && data.schemeId.size() >= 1 && data.schemeId.size() <= 128 &&
+        data.versionNumber is int && data.versionNumber >= 1 &&
+        data.changeSummary is string && data.changeSummary.size() >= 2 && data.changeSummary.size() <= 500 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidSchemeUpdate(data) {
+      return data.schemeId is string && data.schemeId.size() >= 1 && data.schemeId.size() <= 128 &&
+        data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 600 &&
+        data.verificationStatus in ['Pending Verification', 'Approved', 'Published'] &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidEligibilityRule(data) {
+      return data.schemeId is string && data.schemeId.size() >= 1 && data.schemeId.size() <= 128 &&
+        data.ruleSummary is string && data.ruleSummary.size() >= 2 && data.ruleSummary.size() <= 600 &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // --- 1. Citizen Profiles (PII isolated to owner) ---
+    match /user_profiles/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'preferredLanguage', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'email', 'preferredLanguage', 'residenceState', 'areaType', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'preferredLanguage', 'residenceState', 'areaType', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // --- 2. Saved Schemes (User-scoped subcollection) ---
+    match /users/{userId}/saved_schemes/{schemeId} {
+      allow get: if isOwner(userId) && isValidId(schemeId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(schemeId) &&
+        incoming().keys().hasAll(['userId', 'schemeId', 'schemeTitle', 'authority', 'officialUrl', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'schemeId', 'schemeTitle', 'authority', 'officialUrl', 'notes', 'createdAt', 'updatedAt']) &&
+        isValidSavedScheme(incoming(), userId, schemeId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(schemeId) &&
+        isValidSavedScheme(incoming(), userId, schemeId) &&
+        incoming().userId == existing().userId &&
+        incoming().schemeId == existing().schemeId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['schemeTitle', 'authority', 'officialUrl', 'notes', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(schemeId);
+    }
+
+    // --- 3. Saved Eligibility Checks (User-scoped subcollection) ---
+    match /users/{userId}/eligibility_checks/{checkId} {
+      allow get: if isOwner(userId) && isValidId(checkId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(checkId) &&
+        incoming().keys().hasAll(['userId', 'profileSummary', 'potentiallyEligibleCount', 'needsInfoCount', 'topSchemeIds', 'createdAt']) &&
+        incoming().keys().hasOnly(['userId', 'profileSummary', 'potentiallyEligibleCount', 'needsInfoCount', 'topSchemeIds', 'createdAt']) &&
+        isValidEligibilityCheck(incoming(), userId);
+
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(checkId);
+    }
+
+    // --- 4. Published Schemes Catalog (Read published only; writes admin only) ---
+    match /schemes/{schemeId} {
+      allow get: if isSignedIn() && isValidId(schemeId) && (existing().verificationStatus == 'Published' || isAdmin());
+      allow list: if isSignedIn() && resource.data.verificationStatus == 'Published';
+
+      allow create: if isAdmin() &&
+        isValidId(schemeId) &&
+        incoming().keys().hasAll(['schemeCode', 'title', 'authority', 'category', 'verificationStatus', 'operationalStatus', 'officialUrl', 'lastVerifiedDate', 'updatedAt']) &&
+        incoming().keys().hasOnly(['schemeCode', 'title', 'authority', 'category', 'verificationStatus', 'operationalStatus', 'officialUrl', 'lastVerifiedDate', 'updatedAt']) &&
+        isValidScheme(incoming());
+
+      allow update: if isAdmin() &&
+        isValidId(schemeId) &&
+        isValidScheme(incoming()) &&
+        incoming().schemeCode == existing().schemeCode &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'authority', 'category', 'verificationStatus', 'operationalStatus', 'officialUrl', 'lastVerifiedDate', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(schemeId);
+    }
+
+    // --- 5. Reference & Governance Collections ---
+    match /scheme_categories/{categoryId} {
+      allow get: if isSignedIn() && isValidId(categoryId);
+      allow list: if isBootstrappedAdmin();
+      allow create, update: if isAdmin() && isValidId(categoryId) && isValidCategory(incoming());
+      allow delete: if isAdmin() && isValidId(categoryId);
+    }
+
+    match /government_sources/{sourceId} {
+      allow get: if isSignedIn() && isValidId(sourceId);
+      allow list: if isBootstrappedAdmin();
+      allow create, update: if isAdmin() && isValidId(sourceId) && isValidSource(incoming());
+      allow delete: if isAdmin() && isValidId(sourceId);
+    }
+
+    match /scheme_source_references/{refId} {
+      allow get: if isSignedIn() && isValidId(refId);
+      allow list: if isBootstrappedAdmin();
+      allow create, update: if isAdmin() && isValidId(refId) && isValidSourceRef(incoming());
+      allow delete: if isAdmin() && isValidId(refId);
+    }
+
+    match /scheme_versions/{versionId} {
+      allow get: if isAdmin() && isValidId(versionId);
+      allow list: if isBootstrappedAdmin();
+      allow create: if isAdmin() && isValidId(versionId) && isValidSchemeVersion(incoming());
+      allow update, delete: if false;
+    }
+
+    match /scheme_updates/{updateId} {
+      allow get: if isSignedIn() && isValidId(updateId) && (existing().verificationStatus == 'Published' || isAdmin());
+      allow list: if isSignedIn() && resource.data.verificationStatus == 'Published';
+      allow create, update: if isAdmin() && isValidId(updateId) && isValidSchemeUpdate(incoming());
+      allow delete: if isAdmin() && isValidId(updateId);
+    }
+
+    match /eligibility_rules/{ruleId} {
+      allow get: if isSignedIn() && isValidId(ruleId);
+      allow list: if isBootstrappedAdmin();
+      allow create, update: if isAdmin() && isValidId(ruleId) && isValidEligibilityRule(incoming());
+      allow delete: if isAdmin() && isValidId(ruleId);
+    }
+
+    // --- 6. Admin Users & Immutable Audit Logs (Backend-managed writes only) ---
+    match /admin_users/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (request.auth.uid == adminId || isBootstrappedAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /audit_logs/{logId} {
+      allow get: if isBootstrappedAdmin() && isValidId(logId);
+      allow list: if isBootstrappedAdmin();
+      allow create, update, delete: if false;
+    }
+  }
+}

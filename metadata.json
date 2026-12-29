@@ -1,0 +1,6 @@
+{
+  "name": "OurScheme",
+  "description": "Independent AI-powered assistant to help Indian citizens discover Central and Tamil Nadu Government welfare schemes in Tamil, English, and Hindi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
